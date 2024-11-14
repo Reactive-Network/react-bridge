@@ -49,19 +49,18 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         address recipient
     );
 
-    // TODO: fixme.
-    uint256 private constant SEND_MESSAGE_TOPIC = 0;
-    uint256 private constant CANCEL_MESSAGE_TOPIC = 0;
-    uint256 private constant RETRY_TOPIC = 0;
-    uint256 private constant DELIVERED_TOPIC = 0;
-    uint256 private constant FAILED_TOPIC = 0;
+    uint256 private constant SEND_MESSAGE_TOPIC = 0x515ecca4e3a25214f2d17af82820d5150f4177ef4737feb74011911a663878e8;
+    uint256 private constant CANCEL_MESSAGE_TOPIC = 0xaa5ee891efdb16509e5c26238b3a0421e09aaf37228edf59c08ace903c651d05;
+    uint256 private constant RETRY_TOPIC = 0x824da7b879e43bd88a057f2c8577bdb0a26605f9b340e44d11fe2e9f4c889a75;
+    uint256 private constant DELIVERED_TOPIC = 0x553ade5961fa67ae566d642984877a866ac07eeec7e1edca1c242032c88f2afd;
+    uint256 private constant FAILED_TOPIC = 0x4abf673e0871405fda6e0cd5b90552b2d456f5f9aa1f2e38923123e455033095;
 
-    uint256 private constant INITIAL_MESSAGE_TOPIC = 0;
-    uint256 private constant CONFIRMATION_TOPIC = 0;
-    uint256 private constant REJECTION_TOPIC = 0;
-    uint256 private constant CONFIRMATION_REQUEST_TOPIC = 0;
-    uint256 private constant DELIVERY_CONFIRMATION_TOPIC = 0;
-    uint256 private constant DELIVERY_REJECTION_TOPIC = 0;
+    uint256 private constant INITIAL_MESSAGE_TOPIC = 0x8c89ba8c334cb1a0c05b1099dbb401cb818564b8e10b81d0ae78c1c512fda8c0;
+    uint256 private constant CONFIRMATION_TOPIC = 0x82a6f338b2afeb24efc15f5a68e65a31960ce16b4581a1894be8f4547a6a6992;
+    uint256 private constant REJECTION_TOPIC = 0x12f9401f332d409c70cbc2009ee74b1b2473605e711adab4afa955982b26922e;
+    uint256 private constant CONFIRMATION_REQUEST_TOPIC = 0x0e668991dc806b96bad9c4cea098fe1f66697f2b765d9628556fa06a5e3ffeb5;
+    uint256 private constant DELIVERY_CONFIRMATION_TOPIC = 0xe56d80fb0ff2f929966227056120d5fee57f98d0b057c1b4fb9286f03eeba057;
+    uint256 private constant DELIVERY_REJECTION_TOPIC = 0x2345a5b1451246d78b6e58ce955817f26b2b57784f56aa04c95395f4d275d675;
 
     uint256 private constant RN_CHAIN_ID = 5318008;
 
