@@ -52,7 +52,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
     event DeliveryConfirmation(
         uint256 indexed tx,
         uint256 indexed index,
-        uint256 amount,
+        uint256 indexed amount,
         address sender,
         address recipient
     );
@@ -60,7 +60,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
     event DeliveryRejection(
         uint256 indexed tx,
         uint256 indexed index,
-        uint256 amount,
+        uint256 indexed amount,
         address sender,
         address recipient
     );

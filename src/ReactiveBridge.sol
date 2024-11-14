@@ -244,7 +244,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             address(0),
             id.tx,
             id.index,
-            id.amount,
+            id.amount - _computeFee(id.amount),
             id.sender,
             id.recipient
         );

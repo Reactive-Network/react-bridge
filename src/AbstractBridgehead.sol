@@ -58,7 +58,7 @@ abstract contract AbstractBridgehead {
 
     function _sendMessage(MessageId memory id) internal {
         MessageState storage state = outbox[_hashId(id)];
-        require(state.status == MessageStatus.NONE, 'Duplicate message ID');
+        require(state.status == MessageStatus.NONE, '[SM] Duplicate message ID');
         _touch(state, INIT_SUBMSG_ID, MessageStatus.PENDING, RequestStatus.RECEIVED, false);
         _sendInitialMessage(id);
     }
@@ -67,7 +67,7 @@ abstract contract AbstractBridgehead {
         MessageState storage state = outbox[_hashId(id)];
         require(
             state.status == MessageStatus.PENDING && (block.number - state.last_touched) > cancellation_threshold,
-            'Invalid message ID'
+            '[CM] Invalid message ID'
         );
         _touch(state, REJECTED_SUBMSG_ID, MessageStatus.REJECTED, RequestStatus.RECEIVED, false);
         _returnMessage(id);
@@ -85,14 +85,14 @@ abstract contract AbstractBridgehead {
 
     function _processDeliveryRejection(MessageId memory id) internal {
         MessageState storage state = outbox[_hashId(id)];
-        require(state.status == MessageStatus.PENDING, 'Invalid message ID');
+        require(state.status == MessageStatus.PENDING, '[PDR] Invalid message ID');
         _touch(state, REJECTED_SUBMSG_ID, MessageStatus.REJECTED, RequestStatus.RECEIVED, false);
         _returnMessage(id);
     }
 
     function _processDeliveryConfirmation(MessageId memory id) internal {
         MessageState storage state = outbox[_hashId(id)];
-        require(state.status == MessageStatus.PENDING, 'Invalid message ID');
+        require(state.status == MessageStatus.PENDING, '[PDC] Invalid message ID');
         _touch(state, DELIVERED_SUBMSG_ID, MessageStatus.DELIVERED, RequestStatus.RECEIVED, false);
         _finalizeMessage(id);
     }
@@ -106,14 +106,14 @@ abstract contract AbstractBridgehead {
 
     function _processInitialMessage(uint256 submsg_id, MessageId memory id) internal {
         MessageState storage state = inbox[_hashId(id)];
-        require(state.status == MessageStatus.NONE, 'Duplicate message ID');
+        require(state.status == MessageStatus.NONE, '[PIM] Duplicate message ID');
         _touch(state, INIT_SUBMSG_ID, MessageStatus.PENDING, RequestStatus.RECEIVED, false);
         _requestConfirmation(submsg_id, id);
     }
 
     function _retry(uint256 submsg_id, MessageId memory id) internal {
         MessageState storage state = inbox[_hashId(id)];
-        require(state.status == MessageStatus.PENDING, 'Invalid message ID');
+        require(state.status == MessageStatus.PENDING, '[R] Invalid message ID');
         _requestConfirmation(submsg_id, id);
     }
 
@@ -129,8 +129,8 @@ abstract contract AbstractBridgehead {
         MessageState storage state = inbox[_hashId(id)];
         if (_valid(state, submsg_id, RequestStatus.SENT)) {
             _touch(state, submsg_id, MessageStatus.PENDING, RequestStatus.RECEIVED, true);
-            if (state.confirmations == confirmations) {
-                _touch(state, DELIVERING_SUBMSG_ID, MessageStatus.DELIVERING, RequestStatus.RECEIVED, true);
+            if (state.confirmations >= confirmations) {
+                _touch(state, DELIVERING_SUBMSG_ID, MessageStatus.DELIVERING, RequestStatus.RECEIVED, false);
                 _deliver(id);
             } else {
                 _requestConfirmation(new_submsg_id, id);
@@ -148,14 +148,14 @@ abstract contract AbstractBridgehead {
 
     function _confirmDelivery(MessageId memory id) internal {
         MessageState storage state = inbox[_hashId(id)];
-        require(state.status == MessageStatus.DELIVERING, 'Invalid message ID');
+        require(state.status == MessageStatus.DELIVERING, '[CD] Invalid message ID');
         _touch(state, DELIVERED_SUBMSG_ID, MessageStatus.DELIVERED, RequestStatus.RECEIVED, false);
         _sendDeliveryConfirmation(id);
     }
 
     function _rejectDelivery(MessageId memory id) internal {
         MessageState storage state = inbox[_hashId(id)];
-        require(state.status == MessageStatus.DELIVERING, 'Invalid message ID');
+        require(state.status == MessageStatus.DELIVERING, '[RD] Invalid message ID');
         _touch(state, REJECTED_SUBMSG_ID, MessageStatus.REJECTED, RequestStatus.RECEIVED, false);
         _sendDeliveryRejection(id);
     }
@@ -169,7 +169,7 @@ abstract contract AbstractBridgehead {
         RequestStatus rq_status,
         bool increase_confirmations
     ) private {
-        if (state.seen[submsg_id] == RequestStatus.NONE) {
+        if (state.seen[submsg_id] != RequestStatus.RECEIVED) {
             state.seen[submsg_id] = rq_status;
             state.status = status;
             state.last_touched = block.number;
