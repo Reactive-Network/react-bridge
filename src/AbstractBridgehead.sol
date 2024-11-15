@@ -184,6 +184,6 @@ abstract contract AbstractBridgehead {
     }
 
     function _hashId(MessageId memory id) private pure returns (uint256) {
-        return uint256(keccak256(abi.encode(id)));
+        return uint256(keccak256(abi.encode(id.tx, id.amount, id.sender, id.recipient)));
     }
 }

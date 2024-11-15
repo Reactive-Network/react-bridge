@@ -30,7 +30,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         uint256 indexed index,
         uint256 indexed amount,
         address sender,
-        address recipient
+        address recipient,
+        uint256 uniqueish_2
     );
 
     event Delivered(
@@ -51,7 +52,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     uint256 private constant SEND_MESSAGE_TOPIC = 0x515ecca4e3a25214f2d17af82820d5150f4177ef4737feb74011911a663878e8;
     uint256 private constant CANCEL_MESSAGE_TOPIC = 0xaa5ee891efdb16509e5c26238b3a0421e09aaf37228edf59c08ace903c651d05;
-    uint256 private constant RETRY_TOPIC = 0x824da7b879e43bd88a057f2c8577bdb0a26605f9b340e44d11fe2e9f4c889a75;
+    uint256 private constant RETRY_TOPIC = 0xd7b9f8f2f5e23d9b6123aa07153e0b4d9fa0e811019e4db423e03041a9fb3dff;
     uint256 private constant DELIVERED_TOPIC = 0x553ade5961fa67ae566d642984877a866ac07eeec7e1edca1c242032c88f2afd;
     uint256 private constant FAILED_TOPIC = 0x4abf673e0871405fda6e0cd5b90552b2d456f5f9aa1f2e38923123e455033095;
 
@@ -192,13 +193,14 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Inbox methods
 
-    function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount) external {
+    function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount, uint256 uniqueish_2) external {
         emit Retry(
             uniqueish,
             index,
             amount,
             sender,
-            msg.sender
+            msg.sender,
+            uniqueish_2
         );
     }
 
@@ -311,7 +313,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             });
             _cancelMessage(message);
         } else if (topic_0 == RETRY_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+            (address sender, address recipient, uint256 uniqueish_2) = abi.decode(data, (address, address, uint256));
             MessageId memory message = MessageId({
                 tx: topic_1,
                 index: topic_2,
@@ -319,7 +321,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
                 sender: sender,
                 recipient: recipient
             });
-            _retry(_genId(topic_1), message);
+            _retry(_genId(uniqueish_2), message);
         } else if (topic_0 == DELIVERED_TOPIC) {
             (address sender, address recipient) = abi.decode(data, (address, address));
             MessageId memory message = MessageId({

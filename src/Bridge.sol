@@ -207,7 +207,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
 
     // Inbox methods
 
-    function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount) external {
+    function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount, uint256 uniqueish_2) external {
         MessageId memory message = MessageId({
             tx: uniqueish,
             index: index,
@@ -215,7 +215,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
             sender: sender,
             recipient: msg.sender
         });
-        _retry(_genId(uniqueish), message);
+        _retry(_genId(uniqueish_2), message);
     }
 
     // Inbox callbacks
