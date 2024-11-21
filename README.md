@@ -36,7 +36,7 @@ Authorize the bridge to mint WREACT tokens:
 cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR "authorizeMinter(address)" $BRIDGE_ADDR
 ```
 
-###  Step 3 — Deploy the Reactive Bridge Component
+### Step 3 — Deploy the Reactive Bridge Component
 
 Ensure the deployment keys match before proceeding with the Reactive Bridge setup:
 
