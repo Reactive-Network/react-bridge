@@ -214,8 +214,10 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         address sender,
         address recipient
     ) external authorizedSenderOnly rvmIdOnly(rvm_id) {
-        require(address(this).balance >= amount, 'Insufficient funds');
-        (bool success,) = payable(recipient).call{ value: amount }(new bytes(0));
+        bool success;
+        if (address(this).balance >= amount) {
+            (success,) = payable(recipient).call{ value: amount }(new bytes(0));
+        }
         if (success) {
             emit Delivered(txh, index, amount, sender, recipient);
         } else {
