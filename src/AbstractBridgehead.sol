@@ -38,13 +38,19 @@ abstract contract AbstractBridgehead {
     uint256 private constant DELIVERED_SUBMSG_ID = 0xBEEFCAFE;
 
     uint8 confirmations;
+    bool allow_cancellations;
     uint256 cancellation_threshold;
 
     mapping (uint256 => MessageState) outbox;
     mapping (uint256 => MessageState) inbox;
 
-    constructor(uint8 _confirmations, uint256 _cancellation_threshold) payable {
+    constructor(
+        uint8 _confirmations,
+        bool _allow_cancellations,
+        uint256 _cancellation_threshold
+    ) payable {
         confirmations = _confirmations;
+        allow_cancellations = _allow_cancellations;
         cancellation_threshold = _cancellation_threshold;
     }
 
@@ -64,6 +70,7 @@ abstract contract AbstractBridgehead {
     }
 
     function _cancelMessage(MessageId memory id) internal {
+        require(allow_cancellations, 'Cancellations not allowed');
         MessageState storage state = outbox[_hashId(id)];
         require(
             state.status == MessageStatus.PENDING && (block.number - state.last_touched) > cancellation_threshold,

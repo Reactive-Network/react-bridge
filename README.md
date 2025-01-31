@@ -17,31 +17,37 @@ export WREACT_ADDR=0xA0B5cDa7347c71F37131d84b3dBbFE5539D3FB44
 Deploy the non-reactive bridge component to Sepolia:
 
 ```
-forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 10 $WREACT_ADDR
+forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true 0.05ether 250
 ```
 
 Deployed:
 
 ```
-export BRIDGE_ADDR=0x6f498cf5bE3BF0E6f7889A5aa71d1aBE0e101307
+export BRIDGE_ADDR=... # To be specified later
 ```
 
-Authorize the bridge to mint WREACT:
+If the token is mintable, authorize the bridge to mint WREACT:
 
 ```
 cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR "authorizeMinter(address)" $BRIDGE_ADDR
 ```
 
+Otherwise, provide liquidity to the bridge directly:
+
+```
+cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR "transfer(address,uint256)" $BRIDGE_ADDR 1ether
+```
+
 Deploy the reactive bridge component (deployment keys must match):
 
 ```
-forge create --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 1ether --constructor-args 11155111 $BRIDGE_ADDR 2 10
+forge create --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 1ether --constructor-args 11155111 $BRIDGE_ADDR 2 false 10 0.05ether 250
 ```
 
 Deployed:
 
 ```
-export RBRIDGE_ADDR=0xFdc345401fD0a3Acb8ADdeAc0e7704760345e7Bf
+export RBRIDGE_ADDR=... # To be specified later
 ```
 
 To bridge REACT to Sepolia:

@@ -5,6 +5,7 @@ pragma solidity >=0.8.0;
 import '../lib/openzeppelin-contracts/contracts/token/ERC20/IERC20.sol';
 import '../lib/reactive-lib/src/abstract-base/AbstractCallback.sol';
 import './AbstractDispenser.sol';
+import './AbstractFeeCalculator.sol';
 import './AbstractBridgehead.sol';
 import './BridgeLib.sol';
 
@@ -13,7 +14,7 @@ interface IERC20ForciblyMintableBurnable is IERC20 {
     function burn(address from, uint256 amount) external;
 }
 
-contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
+contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, AbstractBridgehead {
     event InitialMessage(
         uint256 indexed tx,
         uint256 indexed index,
@@ -66,14 +67,29 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
     );
 
     IERC20ForciblyMintableBurnable wreact;
+    bool is_mintable;
 
     constructor(
         address _callback_proxy,
         uint8 _confirmations,
+        bool _allow_cancellations,
         uint256 _cancellation_threshold,
-        IERC20ForciblyMintableBurnable _wreact
-    ) AbstractCallback(_callback_proxy) AbstractBridgehead(_confirmations, _cancellation_threshold) payable {
+        IERC20ForciblyMintableBurnable _wreact,
+        bool _is_mintable,
+        uint256 _fixed_fee,
+        uint256 _perc_fee
+    ) AbstractCallback(
+        _callback_proxy
+    ) AbstractFeeCalculator(
+        _fixed_fee,
+        _perc_fee
+    ) AbstractBridgehead(
+        _confirmations,
+        _allow_cancellations,
+        _cancellation_threshold
+    ) payable {
         wreact = _wreact;
+        is_mintable = _is_mintable;
     }
 
     // Outbox methods
@@ -202,7 +218,9 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
 
     function _finalizeMessage(MessageId memory id) override internal {
         require(wreact.balanceOf(address(this)) >= id.amount, 'Insufficient funds');
-        wreact.burn(address(this), id.amount);
+        if (is_mintable) {
+            wreact.burn(address(this), id.amount);
+        }
     }
 
     // Inbox methods
@@ -290,10 +308,18 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractBridgehead {
     }
 
     function _deliver(MessageId memory id) override internal {
-        try wreact.mint(id.recipient, id.amount - _computeFee(id.amount)) {
-            _confirmDelivery(id);
-        } catch {
-            _rejectDelivery(id);
+        if (is_mintable) {
+            try wreact.mint(id.recipient, id.amount - _computeFee(id.amount)) {
+                _confirmDelivery(id);
+            } catch {
+                _rejectDelivery(id);
+            }
+        } else {
+            try wreact.transfer(id.recipient, id.amount - _computeFee(id.amount)) {
+                _confirmDelivery(id);
+            } catch {
+                _rejectDelivery(id);
+            }
         }
     }
 

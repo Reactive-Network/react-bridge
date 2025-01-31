@@ -5,10 +5,11 @@ pragma solidity >=0.8.0;
 import '../lib/reactive-lib/src/abstract-base/AbstractReactive.sol';
 import '../lib/reactive-lib/src/abstract-base/AbstractCallback.sol';
 import './AbstractDispenser.sol';
+import './AbstractFeeCalculator.sol';
 import './AbstractBridgehead.sol';
 import './BridgeLib.sol';
 
-contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser, AbstractBridgehead {
+contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser, AbstractFeeCalculator, AbstractBridgehead {
     event SendMessage(
         uint256 indexed tx,
         uint256 indexed index,
@@ -74,15 +75,76 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         uint256 _chain_id,
         address _bridge_addr,
         uint8 _confirmations,
-        uint256 _cancellation_threshold
-    ) AbstractCallback(address(SERVICE_ADDR)) AbstractBridgehead(_confirmations, _cancellation_threshold) payable {
+        bool _allow_cancellations,
+        uint256 _cancellation_threshold,
+        uint256 _fixed_fee,
+        uint256 _perc_fee
+    ) AbstractCallback(
+        address(SERVICE_ADDR)
+    ) AbstractFeeCalculator(
+        _fixed_fee,
+        _perc_fee
+    ) AbstractBridgehead(
+        _confirmations,
+        _allow_cancellations,
+        _cancellation_threshold
+    ) payable {
         chain_id = _chain_id;
         bridge_addr = _bridge_addr;
         if (!vm) {
             service.subscribe(
                 chain_id,
                 bridge_addr,
+                INITIAL_MESSAGE_TOPIC,
                 REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                chain_id,
+                bridge_addr,
+                CONFIRMATION_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                chain_id,
+                bridge_addr,
+                REJECTION_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                chain_id,
+                bridge_addr,
+                CONFIRMATION_REQUEST_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                chain_id,
+                bridge_addr,
+                DELIVERY_CONFIRMATION_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                chain_id,
+                bridge_addr,
+                DELIVERY_REJECTION_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+
+            service.subscribe(
+                RN_CHAIN_ID,
+                address(this),
+                SEND_MESSAGE_TOPIC,
                 REACTIVE_IGNORE,
                 REACTIVE_IGNORE,
                 REACTIVE_IGNORE
@@ -90,7 +152,31 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             service.subscribe(
                 RN_CHAIN_ID,
                 address(this),
+                CANCEL_MESSAGE_TOPIC,
                 REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                RN_CHAIN_ID,
+                address(this),
+                RETRY_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                RN_CHAIN_ID,
+                address(this),
+                DELIVERED_TOPIC,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE,
+                REACTIVE_IGNORE
+            );
+            service.subscribe(
+                RN_CHAIN_ID,
+                address(this),
+                REJECTION_TOPIC,
                 REACTIVE_IGNORE,
                 REACTIVE_IGNORE,
                 REACTIVE_IGNORE
@@ -206,7 +292,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Inbox callbacks
 
-     function deliver(
+    function deliver(
         address rvm_id,
         uint256 txh,
         uint256 index,
@@ -215,8 +301,9 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         address recipient
     ) external authorizedSenderOnly rvmIdOnly(rvm_id) {
         bool success;
-        if (address(this).balance >= amount) {
-            (success,) = payable(recipient).call{ value: amount }(new bytes(0));
+        uint256 amountMinusFee = amount - _computeFee(amount);
+        if (address(this).balance >= amountMinusFee) {
+            (success,) = payable(recipient).call{ value: amountMinusFee }(new bytes(0));
         }
         if (success) {
             emit Delivered(txh, index, amount, sender, recipient);
@@ -248,7 +335,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             address(0),
             id.tx,
             id.index,
-            id.amount - _computeFee(id.amount),
+            id.amount,
             id.sender,
             id.recipient
         );
@@ -283,123 +370,113 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Reactive part
 
-    function react(
-        uint256 /* chain_id */,
-        address /* _contract */,
-        uint256 topic_0,
-        uint256 topic_1,
-        uint256 topic_2,
-        uint256 topic_3,
-        bytes calldata data,
-        uint256 /* block_number */,
-        uint256 /* op_code */
-    ) external vmOnly {
-        if (topic_0 == SEND_MESSAGE_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+    function react(LogRecord calldata log) external vmOnly {
+        if (log.topic_0 == SEND_MESSAGE_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
             _sendMessage(message);
-        } else if (topic_0 == CANCEL_MESSAGE_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+        } else if (log.topic_0 == CANCEL_MESSAGE_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
             _cancelMessage(message);
-        } else if (topic_0 == RETRY_TOPIC) {
-            (address sender, address recipient, uint256 uniqueish_2) = abi.decode(data, (address, address, uint256));
+        } else if (log.topic_0 == RETRY_TOPIC) {
+            (address sender, address recipient, uint256 uniqueish_2) = abi.decode(log.data, (address, address, uint256));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
             _retry(_genId(uniqueish_2), message);
-        } else if (topic_0 == DELIVERED_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+        } else if (log.topic_0 == DELIVERED_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
             _confirmDelivery(message);
-        } else if (topic_0 == FAILED_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+        } else if (log.topic_0 == FAILED_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
             _rejectDelivery(message);
-        } else if (topic_0 == INITIAL_MESSAGE_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+        } else if (log.topic_0 == INITIAL_MESSAGE_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
-            _processInitialMessage(_genId(topic_1), message);
-        } else if (topic_0 == CONFIRMATION_TOPIC) {
-            (uint256 amount, address sender, address recipient) = abi.decode(data, (uint256, address, address));
+            _processInitialMessage(_genId(log.topic_1), message);
+        } else if (log.topic_0 == CONFIRMATION_TOPIC) {
+            (uint256 amount, address sender, address recipient) = abi.decode(log.data, (uint256, address, address));
             MessageId memory message = MessageId({
-                tx: topic_2,
-                index: topic_3,
+                tx: log.topic_2,
+                index: log.topic_3,
                 amount: amount,
                 sender: sender,
                 recipient: recipient
             });
-            _processConfirmation(topic_1, _genId(topic_1), message);
-        } else if (topic_0 == REJECTION_TOPIC) {
-            (uint256 amount, address sender, address recipient) = abi.decode(data, (uint256, address, address));
+            _processConfirmation(log.topic_1, _genId(log.topic_1), message);
+        } else if (log.topic_0 == REJECTION_TOPIC) {
+            (uint256 amount, address sender, address recipient) = abi.decode(log.data, (uint256, address, address));
             MessageId memory message = MessageId({
-                tx: topic_2,
-                index: topic_3,
+                tx: log.topic_2,
+                index: log.topic_3,
                 amount: amount,
                 sender: sender,
                 recipient: recipient
             });
-            _processRejection(topic_1, message);
-        } else if (topic_0 == CONFIRMATION_REQUEST_TOPIC) {
-            (uint256 amount, address sender, address recipient) = abi.decode(data, (uint256, address, address));
+            _processRejection(log.topic_1, message);
+        } else if (log.topic_0 == CONFIRMATION_REQUEST_TOPIC) {
+            (uint256 amount, address sender, address recipient) = abi.decode(log.data, (uint256, address, address));
             MessageId memory message = MessageId({
-                tx: topic_2,
-                index: topic_3,
+                tx: log.topic_2,
+                index: log.topic_3,
                 amount: amount,
                 sender: sender,
                 recipient: recipient
             });
-            _processConfirmationRequest(topic_1, message);
-        } else if (topic_0 == DELIVERY_CONFIRMATION_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+            _processConfirmationRequest(log.topic_1, message);
+        } else if (log.topic_0 == DELIVERY_CONFIRMATION_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
             _processDeliveryConfirmation(message);
-        } else if (topic_0 == DELIVERY_REJECTION_TOPIC) {
-            (address sender, address recipient) = abi.decode(data, (address, address));
+        } else if (log.topic_0 == DELIVERY_REJECTION_TOPIC) {
+            (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
-                tx: topic_1,
-                index: topic_2,
-                amount: topic_3,
+                tx: log.topic_1,
+                index: log.topic_2,
+                amount: log.topic_3,
                 sender: sender,
                 recipient: recipient
             });
