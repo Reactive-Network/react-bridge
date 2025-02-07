@@ -71,6 +71,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     uint256 chain_id;
     address bridge_addr;
 
+    bool allow_bridging;
+
     constructor(
         uint256 _chain_id,
         address _bridge_addr,
@@ -78,7 +80,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         bool _allow_cancellations,
         uint256 _cancellation_threshold,
         uint256 _fixed_fee,
-        uint256 _perc_fee
+        uint256 _perc_fee,
+        bool _allow_bridging
     ) AbstractCallback(
         address(SERVICE_ADDR)
     ) AbstractFeeCalculator(
@@ -91,6 +94,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     ) payable {
         chain_id = _chain_id;
         bridge_addr = _bridge_addr;
+        allow_bridging = _allow_bridging;
         if (!vm) {
             service.subscribe(
                 chain_id,
@@ -187,6 +191,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     // Outbox methods
 
     function bridge(uint256 uniqueish, address recipient) external payable {
+        require(allow_bridging, 'Bridging not allowed');
         uint256 amount = msg.value;
         require(_computeFee(amount) < amount, 'Not enough to cover the fee');
         emit SendMessage(
