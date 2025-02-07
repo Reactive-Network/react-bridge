@@ -27,7 +27,7 @@ forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridg
 Deployed address:
 
 ```bash
-export BRIDGE_ADDR=0x1C8C3363C9fDc691007d55223B425Ef3362e3076
+export BRIDGE_ADDR=... // to be announced later 
 ```
 
 If the token is mintable, authorize the bridge to mint WREACT tokens:
@@ -53,7 +53,7 @@ forge create --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Reac
 Deployed address:
 
 ```bash
-export RBRIDGE_ADDR=0x14EBb4fDa24D57F03715b0f705e15289F4c66F48
+export RBRIDGE_ADDR=... // to be announced later 
 ```
 
 ### Step 4 — Bridge Tokens to Ethereum Sepolia
