@@ -13,7 +13,7 @@ forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Wrapp
 Deployed address:
 
 ```bash
-export WREACT_ADDR=0x8E4258a6790C503Ac20f120A575e7c8ae576207b
+export WREACT_ADDR=0x786C73574f7D6223050BE566B27D7EcC9Bdc980E
 ```
 
 ### Step 2 — Initialize the Non-Reactive Bridge
@@ -47,7 +47,7 @@ cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR
 Ensure the deployment keys match before proceeding with the Reactive Bridge setup:
 
 ```bash
-forge create --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 1ether --constructor-args 11155111 $BRIDGE_ADDR 2 false 10 0.05ether 250
+forge create --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 1ether --constructor-args 11155111 $BRIDGE_ADDR 2 false 10 0.05ether 250 true
 ```
 
 Deployed address:
