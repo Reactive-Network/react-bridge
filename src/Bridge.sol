@@ -11,6 +11,7 @@ import './BridgeLib.sol';
 
 interface IERC20ForciblyMintableBurnable is IERC20 {
     function mint(address to, uint256 amount) external;
+    function burn(uint256 amount) external;
     function burn(address from, uint256 amount) external;
 }
 
@@ -68,6 +69,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     IERC20ForciblyMintableBurnable wreact;
     bool is_mintable;
+    bool is_standard_burn;
 
     constructor(
         address _callback_proxy,
@@ -76,6 +78,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         uint256 _cancellation_threshold,
         IERC20ForciblyMintableBurnable _wreact,
         bool _is_mintable,
+        bool _is_standard_burn,
         uint256 _fixed_fee,
         uint256 _perc_fee
     ) AbstractCallback(
@@ -90,6 +93,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     ) payable {
         wreact = _wreact;
         is_mintable = _is_mintable;
+        is_standard_burn = _is_standard_burn;
     }
 
     // Outbox methods
@@ -219,7 +223,11 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     function _finalizeMessage(MessageId memory id) override internal {
         require(wreact.balanceOf(address(this)) >= id.amount, 'Insufficient funds');
         if (is_mintable) {
-            wreact.burn(address(this), id.amount);
+            if (is_standard_burn) {
+                wreact.burn(id.amount);
+            } else {
+                wreact.burn(address(this), id.amount);
+            }
         }
     }
 
