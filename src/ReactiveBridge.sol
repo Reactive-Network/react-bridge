@@ -9,6 +9,8 @@ import './AbstractFeeCalculator.sol';
 import './AbstractBridgehead.sol';
 import './BridgeLib.sol';
 
+/// @title Implements the reactive part of the bridge using the abstract protocol defined in `AbstractBridgehead`.
+/// @dev The transport to the other part of the bridge is implemented as callbacks delivered by the Reactive Network.
 contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser, AbstractFeeCalculator, AbstractBridgehead {
     event SendMessage(
         uint256 indexed tx,
@@ -64,16 +66,22 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     uint256 private constant DELIVERY_CONFIRMATION_TOPIC = 0xe56d80fb0ff2f929966227056120d5fee57f98d0b057c1b4fb9286f03eeba057;
     uint256 private constant DELIVERY_REJECTION_TOPIC = 0x2345a5b1451246d78b6e58ce955817f26b2b57784f56aa04c95395f4d275d675;
 
-    uint256 private constant RN_CHAIN_ID = 5318008;
-
     uint64 private constant GAS_LIMIT = 1000000;
 
+    /// @notice Chain ID of the reactive network.
+    uint256 reactive_chain_id;
+
+    /// @notice Chain ID of the network where the ERC20 part of the bridge is deployed.
     uint256 chain_id;
+
+    /// @notice Contract address of the non-reactive part of the bridge.
     address bridge_addr;
 
+    /// @notice Indicated whether the bridging from native to ERC20 is allowed. Will only accept incoming transfers otherwise.
     bool allow_bridging;
 
     constructor(
+        uint256 _reactive_chain_id,
         uint256 _chain_id,
         address _bridge_addr,
         uint8 _confirmations,
@@ -92,6 +100,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         _allow_cancellations,
         _cancellation_threshold
     ) payable {
+        reactive_chain_id = _reactive_chain_id;
         chain_id = _chain_id;
         bridge_addr = _bridge_addr;
         allow_bridging = _allow_bridging;
@@ -146,7 +155,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             );
 
             service.subscribe(
-                RN_CHAIN_ID,
+                reactive_chain_id,
                 address(this),
                 SEND_MESSAGE_TOPIC,
                 REACTIVE_IGNORE,
@@ -154,7 +163,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
                 REACTIVE_IGNORE
             );
             service.subscribe(
-                RN_CHAIN_ID,
+                reactive_chain_id,
                 address(this),
                 CANCEL_MESSAGE_TOPIC,
                 REACTIVE_IGNORE,
@@ -162,7 +171,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
                 REACTIVE_IGNORE
             );
             service.subscribe(
-                RN_CHAIN_ID,
+                reactive_chain_id,
                 address(this),
                 RETRY_TOPIC,
                 REACTIVE_IGNORE,
@@ -170,7 +179,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
                 REACTIVE_IGNORE
             );
             service.subscribe(
-                RN_CHAIN_ID,
+                reactive_chain_id,
                 address(this),
                 DELIVERED_TOPIC,
                 REACTIVE_IGNORE,
@@ -178,7 +187,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
                 REACTIVE_IGNORE
             );
             service.subscribe(
-                RN_CHAIN_ID,
+                reactive_chain_id,
                 address(this),
                 REJECTION_TOPIC,
                 REACTIVE_IGNORE,
@@ -190,6 +199,9 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Outbox methods
 
+    /// @notice Initiate the bridging sequence from native REACT to ERC20.
+    /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Should be unique across messages with the same sender-recipient-amount combination.
+    /// @param recipient Recipient's addres on the Reactive Network side.
     function bridge(uint256 uniqueish, address recipient) external payable {
         require(allow_bridging, 'Bridging not allowed');
         uint256 amount = msg.value;
@@ -203,6 +215,11 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         );
     }
 
+    /// @notice Cancels the previously sent briging request, if allowed and possible.
+    /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Must be unique across messages with the same sender-recipient-amount combination.
+    /// @param index `gasleft()` at the point where the original message ID has been computed.
+    /// @param recipient Recipient's addres on the Reactive Network side.
+    /// @param amount Amount of native REACT to be bridged. 1-to-1 minus the bridging fee.
     function cancel(uint256 uniqueish, uint256 index, address recipient, uint256 amount) external {
         emit CancelMessage(
             uniqueish,
@@ -215,6 +232,10 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Outbox callbacks
 
+    /// @notice Entry point from RVM-to-RN callbacks for message returns. Simply returns the locked native REACT to the sender.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
     function returnMessage(
         address rvm_id,
         uint256 amount,
@@ -227,6 +248,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Outbox transport
 
+    /// @notice Initial message implemented as a callback to the ERC20 contract's network.
+    /// @inheritdoc AbstractBridgehead
     function _sendInitialMessage(MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'initialMessage(address,uint256,uint256,uint256,address,address)',
@@ -240,6 +263,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
+    /// @notice Confirmation sending implemented as a callback to the ERC20 contract's network.
+    /// @inheritdoc AbstractBridgehead
     function _sendConfirmation(uint256 submsg_id, MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'confirm(address,uint256,uint256,uint256,uint256,address,address)',
@@ -254,6 +279,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
+    /// @notice Rejection sending implemented as a callback to the ERC20 contract's network.
+    /// @inheritdoc AbstractBridgehead
     function _sendRejection(uint256 submsg_id, MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'reject(address,uint256,uint256,uint256,uint256,address,address)',
@@ -268,6 +295,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
+    /// @notice Confirmation sending implemented as a callback to the contract itself in the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _returnMessage(MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'returnMessage(address,uint256,address)',
@@ -275,15 +304,24 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.amount,
             id.sender
         );
-        emit Callback(RN_CHAIN_ID, address(this), GAS_LIMIT, payload);
+        emit Callback(reactive_chain_id, address(this), GAS_LIMIT, payload);
     }
 
+    /// @notice Message finalization is a no-op in case of native REACT.
+    /// @inheritdoc AbstractBridgehead
     function _finalizeMessage(MessageId memory id) override internal {
-        /* NOP is intentional here. */
     }
 
     // Inbox methods
 
+    /// @notice Attempt to retry the delivery of a stuck message.
+    /// @dev Must be attempted by the message recipient.
+    /// @dev Simply emits the log record that will be intercepted by the reactive node and delivered to the RVM counterpart.
+    /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Must be unique across messages with the same sender-recipient-amount combination.
+    /// @param index `gasleft()` at the point where the original message ID has been computed.
+    /// @param sender Recipient's addres on the Reactive Network side.
+    /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
+    /// @param uniqueish_2 A reasonably unique-ish number to avoid confirmation request collision with the stuck one.
     function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount, uint256 uniqueish_2) external {
         emit Retry(
             uniqueish,
@@ -297,6 +335,13 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Inbox callbacks
 
+    /// @notice Entry point from RVM-to-RN callbacks for message delivery.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function deliver(
         address rvm_id,
         uint256 txh,
@@ -320,6 +365,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Inbox transport
 
+    /// @notice Confirmation request sending implemented as a callback to the ERC20 contract's network.
+    /// @inheritdoc AbstractBridgehead
     function _sendConfirmationRequest(uint256 submsg_id, MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'requestConfirmation(address,uint256,uint256,uint256,uint256,address,address)',
@@ -334,6 +381,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
+    /// @notice Message delivery implemented as a callback to the contratc itself in the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _deliver(MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'deliver(address,uint256,uint256,uint256,address,address)',
@@ -344,9 +393,11 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(RN_CHAIN_ID, address(this), GAS_LIMIT, payload);
+        emit Callback(reactive_chain_id, address(this), GAS_LIMIT, payload);
     }
 
+    /// @notice Delivery confirmation sending implemented as a callback to the ERC20 contract's network.
+    /// @inheritdoc AbstractBridgehead
     function _sendDeliveryConfirmation(MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'confirmDelivery(address,uint256,uint256,uint256,address,address)',
@@ -360,6 +411,8 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
+    /// @notice Delivery confirmation sending implemented as a callback to the ERC20 contract's network.
+    /// @inheritdoc AbstractBridgehead
     function _sendDeliveryRejection(MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
             'rejectDelivery(address,uint256,uint256,uint256,address,address)',
@@ -375,6 +428,9 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     // Reactive part
 
+    /// @notice Event handler function for all the log records this reactive contract is subscribed to.
+    /// @dev Dispatches on the topic_0 of the received log record to the logic implementated in the functions above.
+    /// @inheritdoc IReactive
     function react(LogRecord calldata log) external vmOnly {
         if (log.topic_0 == SEND_MESSAGE_TOPIC) {
             (address sender, address recipient) = abi.decode(log.data, (address, address));

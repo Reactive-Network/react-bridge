@@ -2,8 +2,12 @@
 
 pragma solidity >=0.8.0;
 
+/// @title Abstract base contract implementing the calculation of bridge fees.
 contract AbstractFeeCalculator {
+    /// @notice Fixed fee (in wei).
     uint256 fixed_fee;
+
+    /// @notice Fee rate in 0.01%s.
     uint256 perc_fee;
 
     constructor(uint256 _fixed_fee, uint256 _perc_fee) {
@@ -11,6 +15,9 @@ contract AbstractFeeCalculator {
         perc_fee = _perc_fee;
     }
 
+    /// @notice Computed the total fee for the given amount to be bridged.
+    /// @param amount Amount to be bridged in wei.
+    /// @return Total fee to be withheld.
     function _computeFee(uint256 amount) internal view returns (uint256) {
         return fixed_fee + (amount * perc_fee / 10000);
     }

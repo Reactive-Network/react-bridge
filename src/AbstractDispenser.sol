@@ -4,7 +4,9 @@ pragma solidity >=0.8.0;
 
 import '../lib/openzeppelin-contracts/contracts/token/ERC20/IERC20.sol';
 
+/// @title Abstract base contract implementing ownership and withdrawal of stuck tokens.
 contract AbstractDispenser {
+    /// @notice Address of the contract's deployer/owner.
     address owner;
 
     constructor() {
@@ -16,6 +18,9 @@ contract AbstractDispenser {
         _;
     }
 
+    /// @notice Allows withdrawal of native or ERC20 tokens on the contract's balance.
+    /// @param token Token address, or `0` for native.
+    /// @param amount Amount to be withdrawn.
     function withdraw(address token, uint256 amount) external onlyOwner {
         if (token == address(0)) {
             require(address(this).balance >= amount, 'Insufficient funds');

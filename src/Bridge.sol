@@ -9,12 +9,15 @@ import './AbstractFeeCalculator.sol';
 import './AbstractBridgehead.sol';
 import './BridgeLib.sol';
 
+/// @title Interface for extended ERC20 tokens used by the ERC20/REACT bridge.
 interface IERC20ForciblyMintableBurnable is IERC20 {
     function mint(address to, uint256 amount) external;
     function burn(uint256 amount) external;
     function burn(address from, uint256 amount) external;
 }
 
+/// @title Implements the ERC20/non-reactive part of the bridge using the abstract protocol defined in `AbstractBridgehead`.
+/// @dev The transport to the other part of the bridge is implemented as log records intercepted by the Reactive Network and delivered to the reactive contract on the other side.
 contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, AbstractBridgehead {
     event InitialMessage(
         uint256 indexed tx,
@@ -67,8 +70,13 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         address recipient
     );
 
+    /// @notice Address of the Wrapped REACT, or any other token to be bridged.
     IERC20ForciblyMintableBurnable wreact;
+
+    /// @notice Indicated whether `wreact` can be minted. Will lock the incoming tokens otherwise.
     bool is_mintable;
+
+    /// @notice Indicated whether token burning should be through `burn(uint256)` or `burn(address,uint256)` method.
     bool is_standard_burn;
 
     constructor(
@@ -98,6 +106,10 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     // Outbox methods
 
+    /// @notice Initiate the bridging sequence from ERC20 to native REACT.
+    /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Should be unique across messages with the same sender-recipient-amount combination.
+    /// @param recipient Recipient's addres on the Reactive Network side.
+    /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
     function bridge(uint256 uniqueish, address recipient, uint256 amount) external {
         require(wreact.balanceOf(msg.sender) >= amount, 'Insufficient funds');
         require(wreact.allowance(msg.sender, address(this)) >= amount, 'Insufficient approved funds');
@@ -113,6 +125,11 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         _sendMessage(message);
     }
 
+    /// @notice Cancels the previously sent briging request, if allowed and possible.
+    /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Must be unique across messages with the same sender-recipient-amount combination.
+    /// @param index `gasleft()` at the point where the original message ID has been computed.
+    /// @param recipient Recipient's addres on the Reactive Network side.
+    /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
     function cancel(uint256 uniqueish, uint256 index, address recipient, uint256 amount) external {
         MessageId memory message = MessageId({
             tx: uniqueish,
@@ -126,6 +143,14 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     // Outbox callbacks
 
+    /// @notice Entry point for the confirmation requests received as callback transactions from the reactive part of the bridge.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param submsg_id ID of the confirmation request.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function requestConfirmation(
         address rvm_id,
         uint256 submsg_id,
@@ -145,6 +170,13 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         _processConfirmationRequest(submsg_id, message);
     }
 
+    /// @notice Entry point for the delivery confirmations received as callback transactions from the reactive part of the bridge.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function confirmDelivery(
         address rvm_id,
         uint256 txh,
@@ -163,6 +195,13 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         _processDeliveryConfirmation(message);
     }
 
+    /// @notice Entry point for the delivery rejections received as callback transactions from the reactive part of the bridge.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function rejectDelivery(
         address rvm_id,
         uint256 txh,
@@ -183,6 +222,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     // Outbox transport
 
+    /// @notice Initial message implemented as a log record intercepted by the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _sendInitialMessage(MessageId memory id) override internal {
         emit InitialMessage(
             id.tx,
@@ -193,6 +234,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         );
     }
 
+    /// @notice Confirmation sending implemented as a log record intercepted by the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _sendConfirmation(uint256 submsg_id, MessageId memory id) override internal {
         emit Confirmation(
             submsg_id,
@@ -204,6 +247,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         );
     }
 
+    /// @notice Rejection sending implemented as a log record intercepted by the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _sendRejection(uint256 submsg_id, MessageId memory id) override internal {
         emit Rejection(
             submsg_id,
@@ -215,11 +260,15 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         );
     }
 
+    /// @notice Returning the message boils down to sending the locked tokens back to the sender.
+    /// @inheritdoc AbstractBridgehead
     function _returnMessage(MessageId memory id) override internal {
         require(wreact.balanceOf(address(this)) >= id.amount, 'Insufficient funds');
         wreact.transfer(id.sender, id.amount);
     }
 
+    /// @notice Finalizing the message is a no-op in token-locking mode. Burnable tokens are burned to finalize.
+    /// @inheritdoc AbstractBridgehead
     function _finalizeMessage(MessageId memory id) override internal {
         require(wreact.balanceOf(address(this)) >= id.amount, 'Insufficient funds');
         if (is_mintable) {
@@ -233,6 +282,13 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     // Inbox methods
 
+    /// @notice Attempt to retry the delivery of a stuck message.
+    /// @dev Must be attempted by the message recipient.
+    /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Must be unique across messages with the same sender-recipient-amount combination.
+    /// @param index `gasleft()` at the point where the original message ID has been computed.
+    /// @param sender Recipient's addres on the Reactive Network side.
+    /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
+    /// @param uniqueish_2 A reasonably unique-ish number to avoid confirmation request collision with the stuck one.
     function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount, uint256 uniqueish_2) external {
         MessageId memory message = MessageId({
             tx: uniqueish,
@@ -246,6 +302,13 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     // Inbox callbacks
 
+    /// @notice Entry point for initial messages received as callback transactions from the reactive part of the bridge.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function initialMessage(
         address rvm_id,
         uint256 txh,
@@ -264,6 +327,14 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         _processInitialMessage(_genId(txh), message);
     }
 
+    /// @notice Entry point for the message confirmations received as callback transactions from the reactive part of the bridge.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param submsg_id ID of the confirmation request.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function confirm(
         address rvm_id,
         uint256 submsg_id,
@@ -283,6 +354,14 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         _processConfirmation(submsg_id, _genId(submsg_id), message);
     }
 
+    /// @notice Entry point for message rejections received as callback transactions from the reactive part of the bridge.
+    /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param submsg_id ID of the confirmation request.
+    /// @param txh Original unique-ish number identifying the message.
+    /// @param index `gasleft()` at the moment the original message ID has been computed.
+    /// @param amount Amount sent.
+    /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function reject(
         address rvm_id,
         uint256 submsg_id,
@@ -304,6 +383,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
 
     // Inbox transport
 
+    /// @notice Confirmation request sending implemented as a log record intercepted by the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _sendConfirmationRequest(uint256 submsg_id, MessageId memory id) override internal {
         emit ConfirmationRequest(
             submsg_id,
@@ -315,6 +396,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         );
     }
 
+    /// @notice Delivery is from token reserves if not mintable. New tokens are minted for delivery otherwise.
+    /// @inheritdoc AbstractBridgehead
     function _deliver(MessageId memory id) override internal {
         if (is_mintable) {
             try wreact.mint(id.recipient, id.amount - _computeFee(id.amount)) {
@@ -331,6 +414,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         }
     }
 
+    /// @notice Delivery confirmation sending implemented as a log record intercepted by the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _sendDeliveryConfirmation(MessageId memory id) override internal {
         emit DeliveryConfirmation(
             id.tx,
@@ -341,6 +426,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         );
     }
 
+    /// @notice Delivery rejection sending implemented as a log record intercepted by the Reactive Network.
+    /// @inheritdoc AbstractBridgehead
     function _sendDeliveryRejection(MessageId memory id) override internal {
         emit DeliveryRejection(
             id.tx,
