@@ -8,7 +8,7 @@ forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridg
 
 export PRQ_ETH_BRIDGE_ADDR=0xAeF3ed02265667f64454E5Db45a52554ebB58C90
 
-forge create --legacy --rpc-url $REACTIVE_RPC_DEVNET --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 10ether --constructor-args 11155111 $PRQ_ETH_BRIDGE_ADDR 2 false 10 0.05ether 250 true
+forge create --legacy --rpc-url $REACTIVE_RPC_DEVNET --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 10ether --constructor-args 5318008 11155111 $PRQ_ETH_BRIDGE_ADDR 2 false 10 0.05ether 250 true
 
 export PRQ_ETH_RBRIDGE_ADDR=0xF37652D7aF808287DEB26dDcb400352d8BA012Ef
 
@@ -16,7 +16,7 @@ forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridg
 
 export PRQ_BSC_BRIDGE_ADDR=0xDcE44f8794Ee6563e0B23FD9507ef21d9653c7BF
 
-forge create --legacy --rpc-url $REACTIVE_RPC_DEVNET --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 10ether --constructor-args 11155111 $PRQ_BSC_BRIDGE_ADDR 2 false 10 0.05ether 250 false
+forge create --legacy --rpc-url $REACTIVE_RPC_DEVNET --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 10ether --constructor-args 5318008 11155111 $PRQ_BSC_BRIDGE_ADDR 2 false 10 0.05ether 250 false
 
 export PRQ_BSC_RBRIDGE_ADDR=0xe8B67954A82ED77B9E78baEcd37f0CEcc88CbA4C
 ```
