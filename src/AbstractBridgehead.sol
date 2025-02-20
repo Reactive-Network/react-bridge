@@ -207,13 +207,13 @@ abstract contract AbstractBridgehead {
         }
     }
 
-    /// @notice Processed incoming message rejection.
+    /// @notice Processes incoming message rejection.
     /// @param submsg_id Current message ID in the confirmation chain.
     /// @param id Original message ID.
     function _processRejection(uint256 submsg_id, MessageId memory id) internal {
         MessageState storage state = inbox[_hashId(id)];
         if (_valid(state, submsg_id, RequestStatus.SENT)) {
-            _touch(state, REJECTED_SUBMSG_ID, MessageStatus.REJECTED, RequestStatus.RECEIVED, false);
+            _touch(state, REJECTED_SUBMSG_ID, MessageStatus.DELIVERING, RequestStatus.RECEIVED, false);
             _rejectDelivery(id);
         }
     }

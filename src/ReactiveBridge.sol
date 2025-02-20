@@ -189,7 +189,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             service.subscribe(
                 reactive_chain_id,
                 address(this),
-                REJECTION_TOPIC,
+                FAILED_TOPIC,
                 REACTIVE_IGNORE,
                 REACTIVE_IGNORE,
                 REACTIVE_IGNORE
