@@ -213,7 +213,7 @@ abstract contract AbstractBridgehead {
     function _processRejection(uint256 submsg_id, MessageId memory id) internal {
         MessageState storage state = inbox[_hashId(id)];
         if (_valid(state, submsg_id, RequestStatus.SENT)) {
-            _touch(state, REJECTED_SUBMSG_ID, MessageStatus.DELIVERING, RequestStatus.RECEIVED, false);
+            _touch(state, DELIVERING_SUBMSG_ID, MessageStatus.DELIVERING, RequestStatus.RECEIVED, false);
             _rejectDelivery(id);
         }
     }
