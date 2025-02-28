@@ -79,6 +79,9 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     /// @notice Indicated whether token burning should be through `burn(uint256)` or `burn(address,uint256)` method.
     bool is_standard_burn;
 
+    /// @notice The amount of extra gas the bridging party will pay for to account for confirmation callbacks.
+    uint256 public gas_fee;
+
     constructor(
         address _callback_proxy,
         uint8 _confirmations,
@@ -88,7 +91,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         bool _is_mintable,
         bool _is_standard_burn,
         uint256 _fixed_fee,
-        uint256 _perc_fee
+        uint256 _perc_fee,
+        uint256 _gas_fee
     ) AbstractCallback(
         _callback_proxy
     ) AbstractFeeCalculator(
@@ -102,6 +106,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         wreact = _wreact;
         is_mintable = _is_mintable;
         is_standard_burn = _is_standard_burn;
+        gas_fee = _gas_fee;
     }
 
     // Outbox methods
@@ -110,7 +115,11 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Should be unique across messages with the same sender-recipient-amount combination.
     /// @param recipient Recipient's addres on the Reactive Network side.
     /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
-    function bridge(uint256 uniqueish, address recipient, uint256 amount) external {
+    function bridge(uint256 uniqueish, address recipient, uint256 amount) external payable {
+        uint256 extra_gas_price = tx.gasprice * gas_fee;
+        require(msg.value >= extra_gas_price, 'Insufficient fee paid for bridging - pay at least tx.gas times gas_fee()');
+        (bool success,) = payable(msg.sender).call{ value: msg.value - extra_gas_price }(new bytes(0));
+        require(success, 'Unable to return the excess fee');
         require(wreact.balanceOf(msg.sender) >= amount, 'Insufficient funds');
         require(wreact.allowance(msg.sender, address(this)) >= amount, 'Insufficient approved funds');
         require(_computeFee(amount) < amount, 'Not enough to cover the fee');
