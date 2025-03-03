@@ -118,8 +118,10 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     function bridge(uint256 uniqueish, address recipient, uint256 amount) external payable {
         uint256 extra_gas_price = tx.gasprice * gas_fee;
         require(msg.value >= extra_gas_price, 'Insufficient fee paid for bridging - pay at least tx.gas times gas_fee()');
-        (bool success,) = payable(msg.sender).call{ value: msg.value - extra_gas_price }(new bytes(0));
-        require(success, 'Unable to return the excess fee');
+        if (msg.value > extra_gas_price) {
+            (bool success,) = payable(msg.sender).call{ value: msg.value - extra_gas_price }(new bytes(0));
+            require(success, 'Unable to return the excess fee');
+        }
         require(wreact.balanceOf(msg.sender) >= amount, 'Insufficient funds');
         require(wreact.allowance(msg.sender, address(this)) >= amount, 'Insufficient approved funds');
         require(_computeFee(amount) < amount, 'Not enough to cover the fee');
