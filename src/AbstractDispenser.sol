@@ -47,6 +47,6 @@ contract AbstractDispenser {
 
     function unpause() external onlyOwner {
         require(!active, 'Already active');
-        active = false;
+        active = true;
     }
 }
