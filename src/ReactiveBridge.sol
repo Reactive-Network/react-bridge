@@ -202,7 +202,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     /// @notice Initiate the bridging sequence from native REACT to ERC20.
     /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Should be unique across messages with the same sender-recipient-amount combination.
     /// @param recipient Recipient's addres on the Reactive Network side.
-    function bridge(uint256 uniqueish, address recipient) external payable {
+    function bridge(uint256 uniqueish, address recipient) external payable onlyActive {
         require(allow_bridging, 'Bridging not allowed');
         uint256 amount = msg.value;
         require(_computeFee(amount) < amount, 'Not enough to cover the fee');

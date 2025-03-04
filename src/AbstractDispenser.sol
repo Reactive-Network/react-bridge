@@ -9,12 +9,21 @@ contract AbstractDispenser {
     /// @notice Address of the contract's deployer/owner.
     address owner;
 
+    /// @notice Indicates whether the contract is currently active.
+    bool active;
+
     constructor() {
         owner = msg.sender;
+        active = true;
     }
 
     modifier onlyOwner() {
         require(msg.sender == owner, 'Not authorized');
+        _;
+    }
+
+    modifier onlyActive() {
+        require(active, 'Not active right now');
         _;
     }
 
@@ -30,5 +39,14 @@ contract AbstractDispenser {
             require(IERC20(token).balanceOf(address(this)) >= amount, 'Insufficient funds');
             IERC20(token).transfer(msg.sender, amount);
         }
+    }
+
+    function pause() external onlyOwner onlyActive {
+        active = false;
+    }
+
+    function unpause() external onlyOwner {
+        require(!active, 'Already active');
+        active = false;
     }
 }

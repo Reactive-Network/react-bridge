@@ -115,7 +115,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Should be unique across messages with the same sender-recipient-amount combination.
     /// @param recipient Recipient's addres on the Reactive Network side.
     /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
-    function bridge(uint256 uniqueish, address recipient, uint256 amount) external payable {
+    function bridge(uint256 uniqueish, address recipient, uint256 amount) external payable onlyActive {
         uint256 extra_gas_price = tx.gasprice * gas_fee;
         require(msg.value >= extra_gas_price, 'Insufficient fee paid for bridging - pay at least tx.gas times gas_fee()');
         if (msg.value > extra_gas_price) {

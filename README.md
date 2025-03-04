@@ -13,7 +13,7 @@ forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Wrapp
 Deployed address:
 
 ```bash
-export WREACT_ADDR=0x8E4258a6790C503Ac20f120A575e7c8ae576207b
+export WREACT_ADDR=...
 ```
 
 ### Step 2 — Initialize the Non-Reactive Bridge
@@ -21,7 +21,7 @@ export WREACT_ADDR=0x8E4258a6790C503Ac20f120A575e7c8ae576207b
 Deploy the non-reactive bridge component to Ethereum Sepolia:
 
 ```bash
-forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true false 0.05ether 250
+forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true false 0.05ether 250 100000
 ```
 
 Deployed address:
