@@ -47,7 +47,7 @@ cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR
 Ensure the deployment keys match before proceeding with the Reactive Bridge setup:
 
 ```bash
-forge create --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 1ether --constructor-args 5318008 11155111 $BRIDGE_ADDR 2 false 10 0.05ether 250 true
+forge create --legacy --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/ReactiveBridge.sol:ReactiveBridge --value 1ether --constructor-args 5318008 11155111 $BRIDGE_ADDR 2 false 10 0.05ether 250 true
 ```
 
 Deployed address:
@@ -61,7 +61,7 @@ export RBRIDGE_ADDR=... // to be announced later
 Initiate the bridging of REACT tokens to Ethereum Sepolia:
 
 ```bash
-cast send --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY $RBRIDGE_ADDR "bridge(uint256,address)" 0x123467 $RECIPIENT_ADDR --value 1ether
+cast send --legacy --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY $RBRIDGE_ADDR "bridge(uint256,address)" 0x123467 $RECIPIENT_ADDR --value 1ether
 ```
 
 This command triggers four reactive transactions on the bridge contract:
@@ -82,7 +82,7 @@ cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR
 Then initiate the bridging sequence:
 
 ```bash
-cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $BRIDGE_ADDR "bridge(uint256,address,uint256)" 0x987643 $RECIPIENT_ADDR 0.75ether
+cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $BRIDGE_ADDR "bridge(uint256,address,uint256)" 0x987643 $RECIPIENT_ADDR 0.75ether --value 0.2ether
 ```
 
 This triggers four additional reactive transactions with similar semantics:
