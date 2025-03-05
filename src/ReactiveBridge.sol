@@ -77,8 +77,10 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     /// @notice Contract address of the non-reactive part of the bridge.
     address bridge_addr;
 
-    /// @notice Indicated whether the bridging from native to ERC20 is allowed. Will only accept incoming transfers otherwise.
+    /// @notice Indicates whether the bridging from native to ERC20 is allowed. Will only accept incoming transfers otherwise.
     bool allow_bridging;
+
+    mapping(uint256 => bool) msgs;
 
     constructor(
         uint256 _reactive_chain_id,
@@ -350,6 +352,9 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         address sender,
         address recipient
     ) external authorizedSenderOnly rvmIdOnly(rvm_id) {
+        uint256 key = uint256(keccak256(abi.encode(txh, amount, sender, recipient)));
+        require(!msgs[key], 'Already delivered');
+        msgs[key] = true;
         bool success;
         uint256 amountMinusFee = amount - _computeFee(amount);
         if (address(this).balance >= amountMinusFee) {
