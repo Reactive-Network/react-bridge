@@ -297,16 +297,17 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     /// @dev Must be attempted by the message recipient.
     /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Must be unique across messages with the same sender-recipient-amount combination.
     /// @param index `gasleft()` at the point where the original message ID has been computed.
-    /// @param sender Recipient's addres on the Reactive Network side.
+    /// @param sender Sender's address on the Reactive Network side.
+    /// @param recipient Recipient's address on the destination network side.
     /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
     /// @param uniqueish_2 A reasonably unique-ish number to avoid confirmation request collision with the stuck one.
-    function retry(uint256 uniqueish, uint256 index, address sender, uint256 amount, uint256 uniqueish_2) external {
+    function retry(uint256 uniqueish, uint256 index, address sender, address recipient, uint256 amount, uint256 uniqueish_2) external {
         MessageId memory message = MessageId({
             tx: uniqueish,
             index: index,
             amount: amount,
             sender: sender,
-            recipient: msg.sender
+            recipient: recipient
         });
         _retry(_genId(uniqueish_2), message);
     }
