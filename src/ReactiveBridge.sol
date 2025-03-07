@@ -81,6 +81,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     bool allow_bridging;
 
     mapping(uint256 => bool) msgs;
+    mapping(uint256 => bool) rets;
 
     constructor(
         uint256 _reactive_chain_id,
@@ -236,13 +237,21 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
 
     /// @notice Entry point from RVM-to-RN callbacks for message returns. Simply returns the locked native REACT to the sender.
     /// @param rvm_id RVM ID (i.e., reactive contract's deployer address) injected by the reactive node.
+    /// @param txh Unique message identifier.
     /// @param amount Amount sent.
     /// @param sender Sender address.
+    /// @param recipient Recipient address.
     function returnMessage(
         address rvm_id,
+        uint256 txh,
+        uint256 /* index */,
         uint256 amount,
-        address sender
+        address sender,
+        address recipient
     ) external authorizedSenderOnly rvmIdOnly(rvm_id) {
+        uint256 key = uint256(keccak256(abi.encode(txh, amount, sender, recipient)));
+        require(!rets[key], 'Already returned');
+        rets[key] = true;
         require(address(this).balance >= amount, 'Insufficient funds');
         (bool success,) = payable(sender).call{ value: amount }(new bytes(0));
         require(success, 'Failure');
@@ -301,10 +310,13 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
     /// @inheritdoc AbstractBridgehead
     function _returnMessage(MessageId memory id) override internal {
         bytes memory payload = abi.encodeWithSignature(
-            'returnMessage(address,uint256,address)',
+            'returnMessage(address,uint256,uint256,uint256,address,address)',
             address(0),
+            id.tx,
+            id.index,
             id.amount,
-            id.sender
+            id.sender,
+            id.recipient
         );
         emit Callback(reactive_chain_id, address(this), GAS_LIMIT, payload);
     }
