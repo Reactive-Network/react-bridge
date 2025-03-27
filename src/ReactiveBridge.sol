@@ -369,9 +369,9 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         require(!msgs[key], 'Already delivered');
         msgs[key] = true;
         bool success;
-        uint256 amountMinusFee = amount - _computeFee(amount);
-        if (address(this).balance >= amountMinusFee) {
-            (success,) = payable(recipient).call{ value: amountMinusFee }(new bytes(0));
+        uint256 amountToDeliver = calculateAmount(amount);
+        if (address(this).balance >= amountToDeliver) {
+            (success,) = payable(recipient).call{ value: amountToDeliver }(new bytes(0));
         }
         if (success) {
             emit Delivered(txh, index, amount, sender, recipient);
@@ -561,5 +561,11 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             });
             _processDeliveryRejection(message);
         }
+    }
+
+    // Misc.
+
+    function calculateAmount(uint256 amount) virtual internal returns (uint256) {
+        return amount - _computeFee(amount);
     }
 }

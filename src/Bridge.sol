@@ -125,6 +125,7 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         require(wreact.balanceOf(msg.sender) >= amount, 'Insufficient funds');
         require(wreact.allowance(msg.sender, address(this)) >= amount, 'Insufficient approved funds');
         require(_computeFee(amount) < amount, 'Not enough to cover the fee');
+        validateMsg(msg.sender, recipient, amount);
         wreact.transferFrom(msg.sender, address(this), amount);
         MessageId memory message = MessageId({
             tx: uniqueish,
@@ -448,5 +449,14 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
             id.sender,
             id.recipient
         );
+    }
+
+    // Misc.
+
+    function validateMsg(
+        address /* sender */,
+        address /* recipient */,
+        uint256 /* amount */
+    ) virtual internal {
     }
 }
