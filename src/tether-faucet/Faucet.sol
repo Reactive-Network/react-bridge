@@ -41,6 +41,14 @@ contract Faucet is Bridge {
         calcEpoch();
     }
 
+    function setEpochLimit(uint256 _epoch_limit) external onlyOwner {
+        epoch_limit = _epoch_limit;
+    }
+
+    function setAddrLimit(uint256 _addr_limit) external onlyOwner {
+        addr_limit = _addr_limit;
+    }
+
     function calcEpoch() internal {
         uint256 epoch = block.number / epoch_duration;
         if (epoch != cur_epoch) {
