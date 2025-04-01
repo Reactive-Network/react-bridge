@@ -12,22 +12,19 @@ forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/tethe
 
 export FCT_ADDR=0xA19213b237BA45EbEFc0bee58a850236A828F92c
 
-forge create --legacy --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/tether-faucet/ReactiveFaucet.sol:ReactiveFaucet --constructor-args 5318008 11155111 $FCT_ADDR 100 [0xafefa3fec75598e868b8527231db8c431e51c2ae] # substitute your address
+forge create --legacy --rpc-url $REACTIVE_RPC --private-key $SEPOLIA_PRIVATE_KEY src/tether-faucet/ReactiveFaucet.sol:ReactiveFaucet --value 1ether --constructor-args 5318008 11155111 $FCT_ADDR 100 [0xafefa3fec75598e868b8527231db8c431e51c2ae] # substitute your address
 
-export RFCT_ADDR=0xF37652D7aF808287DEB26dDcb400352d8BA012Ef
+export RFCT_ADDR=0xe8B67954A82ED77B9E78baEcd37f0CEcc88CbA4C
 
 # TEST
 
 cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $USDT_ADDR "approve(address,uint256)" $FCT_ADDR 10ether
 
-cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $FCT_ADDR "bridge(uint256,address,uint256)" 327676532 0xafefa3fec75598e868b8527231db8c431e51c2ae 3ether --value 0.2ether # gen. random uniqueish & substitute your address
+cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $FCT_ADDR "bridge(uint256,address,uint256)" 76438776 0xafefa3fec75598e868b8527231db8c431e51c2ae 3ether --value 0.2ether # gen. random uniqueish & substitute your address
 
 # EXPECTED: revert, Address amount exceeded
 
 cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $FCT_ADDR "bridge(uint256,address,uint256)" 327676532 0xafefa3fec75598e868b8527231db8c431e51c2ae 1.5ether --value 0.2ether # gen. random uniqueish & substitute your address
 
 # EXPECTED: success
-
-# DAMMIT! provide money!
-
 ```

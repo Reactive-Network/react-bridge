@@ -14,7 +14,8 @@ contract Faucet is Bridge {
     uint256 public cur_epoch;
     uint256 public epoch_use;
 
-    mapping(address => uint256) public last_use;
+    mapping(address => uint256) public last_use_epoch;
+    mapping(address => uint256) public usage;
 
     constructor(
         address _callback_proxy,
@@ -63,10 +64,13 @@ contract Faucet is Bridge {
         uint256 amount
     ) override internal {
         calcEpoch();
-        require(amount <= addr_limit, 'Address amount exceeded');
-        require(epoch_use + amount <= epoch_limit, 'Epoch limit exceeded');
+        if (last_use_epoch[recipient] != cur_epoch) {
+            last_use_epoch[recipient] = cur_epoch;
+            usage[recipient] = 0;
+        }
+        usage[recipient] += amount;
+        require(usage[recipient] <= addr_limit, 'Address amount exceeded');
         epoch_use += amount;
-        require(block.number - last_use[recipient] >= epoch_duration, 'Use frequency exceeded');
-        last_use[recipient] = block.number;
+        require(epoch_use <= epoch_limit, 'Epoch limit exceeded');
     }
 }
