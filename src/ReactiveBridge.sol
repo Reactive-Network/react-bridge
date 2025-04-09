@@ -271,7 +271,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
+        _transportCallback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
     /// @notice Confirmation sending implemented as a callback to the ERC20 contract's network.
@@ -287,7 +287,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
+        _transportCallback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
     /// @notice Rejection sending implemented as a callback to the ERC20 contract's network.
@@ -303,7 +303,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
+        _transportCallback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
     /// @notice Confirmation sending implemented as a callback to the contract itself in the Reactive Network.
@@ -396,7 +396,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
+        _transportCallback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
     /// @notice Message delivery implemented as a callback to the contratc itself in the Reactive Network.
@@ -426,7 +426,7 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
+        _transportCallback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
     /// @notice Delivery confirmation sending implemented as a callback to the ERC20 contract's network.
@@ -441,15 +441,23 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
             id.sender,
             id.recipient
         );
-        emit Callback(chain_id, bridge_addr, GAS_LIMIT, payload);
+        _transportCallback(chain_id, bridge_addr, GAS_LIMIT, payload);
     }
 
     // Reactive part
 
     /// @notice Event handler function for all the log records this reactive contract is subscribed to.
-    /// @dev Dispatches on the topic_0 of the received log record to the logic implementated in the functions above.
     /// @inheritdoc IReactive
-    function react(LogRecord calldata log) external vmOnly {
+    function react(LogRecord calldata log) virtual external vmOnly {
+        _react(log);
+    }
+
+    // Misc.
+
+    /// @notice Event handler function for all the log records this reactive contract is subscribed to.
+    /// @dev Dispatches on the topic_0 of the received log record to the logic implementated in the functions above.
+    /// @param log Log record to process.
+    function _react(LogRecord calldata log) internal {
         if (log.topic_0 == SEND_MESSAGE_TOPIC) {
             (address sender, address recipient) = abi.decode(log.data, (address, address));
             MessageId memory message = MessageId({
@@ -563,7 +571,14 @@ contract ReactiveBridge is AbstractReactive, AbstractCallback, AbstractDispenser
         }
     }
 
-    // Misc.
+    function _transportCallback(
+        uint256 _chain_id,
+        address recipient,
+        uint64 gas_limit,
+        bytes memory payload
+    ) virtual internal {
+        emit Callback(_chain_id, recipient, gas_limit, payload);
+    }
 
     function calculateAmount(uint256 amount) virtual internal returns (uint256) {
         return amount - _computeFee(amount);
