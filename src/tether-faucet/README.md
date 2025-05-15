@@ -103,7 +103,7 @@ Or deploy with the following constructor args:
 - `5318008` — Reactive Kopli chain ID;
 - `11155111` — Ethereum Sepolia chain ID;
 - `FCT_ADDR` — Faucet address.
-- `100` — Exchange rate scaled by 1000, meaning 1 REACT will be converted to 0.1 USDT.
+- `100` — Exchange rate scaled by 1000, meaning 1 USDT will be converted to 0.1 REACT.
 - `[$CLIENT_WALLET]` — Feed list authorized to update the rate
 
 ```bash
