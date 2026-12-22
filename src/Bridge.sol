@@ -79,8 +79,11 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
     /// @notice Indicated whether token burning should be through `burn(uint256)` or `burn(address,uint256)` method.
     bool is_standard_burn;
 
-    /// @notice The amount of extra gas the bridging party will pay for to account for confirmation callbacks.
+    /// @notice The amount of extra gas the bridging party will pay for to account for confirmation callbacks. Priced at `block.basefee`.
     uint256 public gas_fee;
+
+    /// @notice Upper bound of the gas fee (in wei). Sending this amount with `bridge()` is always sufficient, the excess is refunded.
+    uint256 public max_fee;
 
     constructor(
         address _callback_proxy,
@@ -92,7 +95,8 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         bool _is_standard_burn,
         uint256 _fixed_fee,
         uint256 _perc_fee,
-        uint256 _gas_fee
+        uint256 _gas_fee,
+        uint256 _max_fee
     ) AbstractCallback(
         _callback_proxy
     ) AbstractFeeCalculator(
@@ -107,19 +111,33 @@ contract Bridge is AbstractCallback, AbstractDispenser, AbstractFeeCalculator, A
         is_mintable = _is_mintable;
         is_standard_burn = _is_standard_burn;
         gas_fee = _gas_fee;
+        max_fee = _max_fee;
+    }
+
+    /// @notice Updates the gas fee parameters.
+    /// @dev Pause the bridge before raising `_max_fee`, as pending transactions carrying the old value may revert otherwise.
+    /// @param _gas_fee New amount of extra gas to be paid for by the bridging party.
+    /// @param _max_fee New upper bound of the gas fee (in wei).
+    function setGasFee(uint256 _gas_fee, uint256 _max_fee) external onlyOwner {
+        gas_fee = _gas_fee;
+        max_fee = _max_fee;
     }
 
     // Outbox methods
 
     /// @notice Initiate the bridging sequence from ERC20 to native REACT.
+    /// @dev Callers should send `max_fee()` as the transaction value. The fee doesn't depend on `tx.gasprice`, since wallets tend to inflate it.
     /// @param uniqueish A reasonably unique-ish number identifying this transaction, provided by the client. Should be unique across messages with the same sender-recipient-amount combination.
     /// @param recipient Recipient's addres on the Reactive Network side.
     /// @param amount Amount of ERC20 to be bridged. 1-to-1 minus the bridging fee.
     function bridge(uint256 uniqueish, address recipient, uint256 amount) external payable onlyActive {
-        uint256 extra_gas_price = tx.gasprice * gas_fee;
-        require(msg.value >= extra_gas_price, 'Insufficient fee paid for bridging - pay at least tx.gas times gas_fee()');
-        if (msg.value > extra_gas_price) {
-            (bool success,) = payable(msg.sender).call{ value: msg.value - extra_gas_price }(new bytes(0));
+        uint256 fee = block.basefee * gas_fee;
+        if (fee > max_fee) {
+            fee = max_fee;
+        }
+        require(msg.value >= fee, 'Insufficient fee paid for bridging - pay max_fee(), the excess is refunded');
+        if (msg.value > fee) {
+            (bool success,) = payable(msg.sender).call{ value: msg.value - fee }(new bytes(0));
             require(success, 'Unable to return the excess fee');
         }
         require(wreact.balanceOf(msg.sender) >= amount, 'Insufficient funds');

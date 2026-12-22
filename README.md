@@ -21,8 +21,15 @@ export WREACT_ADDR=...
 Deploy the non-reactive bridge component to Ethereum Sepolia:
 
 ```bash
-forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true false 0.05ether 250 100000
+forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true false 0.05ether 250 1000000 0.002ether
 ```
+
+The last two arguments define the gas fee that covers the callbacks:
+
+- `_gas_fee`: the amount of gas the user pays for, priced at `block.basefee`. The wallet's gas price and priority fee don't affect it.
+- `_max_fee`: the upper bound of that fee in wei. Sending `max_fee()` is always sufficient, and the excess is refunded. If the base fee rises above `max_fee / gas_fee`, the bridge covers the difference from its own balance.
+
+The owner can change both with `setGasFee(uint256,uint256)`. Call `pause()` before raising `max_fee`: pending transactions carrying the old value may revert otherwise.
 
 Deployed address:
 
@@ -79,10 +86,10 @@ To unwrap some WREACT and send it back to the Reactive Network, first authorize 
 cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR "approve(address,uint256)" $BRIDGE_ADDR 0.75ether
 ```
 
-Then initiate the bridging sequence:
+Then initiate the bridging sequence, sending `max_fee()` as the value:
 
 ```bash
-cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $BRIDGE_ADDR "bridge(uint256,address,uint256)" 0x987643 $RECIPIENT_ADDR 0.75ether --value 0.2ether
+cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $BRIDGE_ADDR "bridge(uint256,address,uint256)" 0x987643 $RECIPIENT_ADDR 0.75ether --value $(cast call --rpc-url $SEPOLIA_RPC $BRIDGE_ADDR "max_fee()(uint256)" | cut -d" " -f1)
 ```
 
 This triggers four additional reactive transactions with similar semantics:
