@@ -21,10 +21,9 @@ contract TestToken is ERC20('Test', 'TEST') {
 }
 
 contract BridgeFeeTest is Test {
-    uint256 constant GAS_FEE = 1_000_000;
-    uint256 constant MAX_FEE = 0.002 ether;
+    uint256 constant GAS_FEE = 1_200_000;
     uint256 constant AMOUNT = 1 ether;
-    bytes constant INSUFFICIENT_FEE = 'Insufficient fee paid for bridging - pay max_fee(), the excess is refunded';
+    bytes constant INSUFFICIENT_FEE = 'Insufficient fee paid for bridging - pay at least block.basefee times gas_fee()';
 
     TestToken token;
     Bridge bridge;
@@ -42,8 +41,7 @@ contract BridgeFeeTest is Test {
             false,
             0,
             0,
-            GAS_FEE,
-            MAX_FEE
+            GAS_FEE
         );
         token.mint(user, AMOUNT);
         vm.deal(user, 1 ether);
@@ -64,35 +62,29 @@ contract BridgeFeeTest is Test {
         assertEq(token.balanceOf(address(bridge)), AMOUNT);
     }
 
+    /// @dev Value recommended to the clients in README.
+    function _quote(uint256 base_fee) internal pure returns (uint256) {
+        uint256 scaled = 3 * base_fee;
+        uint256 shifted = base_fee + 2 gwei;
+        return GAS_FEE * (scaled > shifted ? scaled : shifted);
+    }
+
     function test_ChargesBaseFeeAndRefundsExcess() public {
-        _bridge(MAX_FEE);
+        _bridge(_quote(0.1 gwei));
         _assertCharged(0.1 gwei * GAS_FEE);
     }
 
     function test_IgnoresInflatedPriorityFee() public {
         vm.txGasPrice(500 gwei);
-        _bridge(MAX_FEE);
-        _assertCharged(0.1 gwei * GAS_FEE);
-    }
-
-    function test_CapsFeeOnBaseFeeSpike() public {
-        vm.fee(300 gwei);
-        vm.txGasPrice(300 gwei);
-        _bridge(MAX_FEE);
-        _assertCharged(MAX_FEE);
-    }
-
-    function testFuzz_MaxFeeIsAlwaysSufficient(uint48 base_fee, uint48 tip) public {
-        vm.fee(base_fee);
-        vm.txGasPrice(uint256(base_fee) + tip);
-        _bridge(MAX_FEE);
-        uint256 fee = uint256(base_fee) * GAS_FEE;
-        _assertCharged(fee < MAX_FEE ? fee : MAX_FEE);
-    }
-
-    function test_AcceptsExactFee() public {
         _bridge(0.1 gwei * GAS_FEE);
         _assertCharged(0.1 gwei * GAS_FEE);
+    }
+
+    function test_ChargesFullFeeOnBaseFeeSpike() public {
+        vm.fee(100 gwei);
+        vm.txGasPrice(100 gwei);
+        _bridge(_quote(100 gwei));
+        _assertCharged(100 gwei * GAS_FEE);
     }
 
     function test_RevertsOnUnderpayment() public {
@@ -100,24 +92,40 @@ contract BridgeFeeTest is Test {
         _bridge(0.1 gwei * GAS_FEE - 1);
     }
 
-    function test_RevertsOnUnderpaymentAboveCap() public {
-        vm.fee(300 gwei);
-        vm.txGasPrice(300 gwei);
+    function test_RevertsOnStaleValueAfterSpike() public {
+        uint256 value = _quote(0.1 gwei);
+        vm.fee(100 gwei);
+        vm.txGasPrice(100 gwei);
         vm.expectRevert(INSUFFICIENT_FEE);
-        _bridge(MAX_FEE - 1);
+        _bridge(value);
+    }
+
+    /// @dev The recommended value must survive 9 consecutive blocks of maximum base fee growth, whatever the priority fee.
+    function testFuzz_QuoteCoversBaseFeeGrowth(uint256 base_fee, uint48 tip) public {
+        base_fee = bound(base_fee, 0, 1000 gwei);
+        uint256 value = _quote(base_fee);
+        for (uint256 i = 0; i != 9; ++i) {
+            uint256 delta = base_fee / 8;
+            base_fee += delta > 0 ? delta : 1;
+        }
+        vm.deal(user, 10 ether);
+        vm.fee(base_fee);
+        vm.txGasPrice(base_fee + tip);
+        _bridge(value);
+        assertEq(address(bridge).balance, base_fee * GAS_FEE);
+        assertEq(user.balance, 10 ether - base_fee * GAS_FEE);
     }
 
     function test_OwnerUpdatesGasFee() public {
-        bridge.setGasFee(2_000_000, 0.004 ether);
+        bridge.setGasFee(2_000_000);
         assertEq(bridge.gas_fee(), 2_000_000);
-        assertEq(bridge.max_fee(), 0.004 ether);
-        _bridge(0.004 ether);
+        _bridge(1 ether);
         _assertCharged(0.1 gwei * 2_000_000);
     }
 
     function test_OnlyOwnerUpdatesGasFee() public {
         vm.prank(user);
         vm.expectRevert(bytes('Not authorized'));
-        bridge.setGasFee(1, 1);
+        bridge.setGasFee(1);
     }
 }

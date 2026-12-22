@@ -21,15 +21,10 @@ export WREACT_ADDR=...
 Deploy the non-reactive bridge component to Ethereum Sepolia:
 
 ```bash
-forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true false 0.05ether 250 1000000 0.002ether
+forge create --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY src/Bridge.sol:Bridge --value 0.1ether --constructor-args $SEPOLIA_CALLBACK_PROXY_ADDR 2 false 10 $WREACT_ADDR true false 0.05ether 250 1200000
 ```
 
-The last two arguments define the gas fee that covers the callbacks:
-
-- `_gas_fee`: the amount of gas the user pays for, priced at `block.basefee`. The wallet's gas price and priority fee don't affect it.
-- `_max_fee`: the upper bound of that fee in wei. Sending `max_fee()` is always sufficient, and the excess is refunded. If the base fee rises above `max_fee / gas_fee`, the bridge covers the difference from its own balance.
-
-The owner can change both with `setGasFee(uint256,uint256)`. Call `pause()` before raising `max_fee`: pending transactions carrying the old value may revert otherwise.
+The last argument, `_gas_fee`, is the amount of gas the user pays for to cover the callbacks. It is priced at `block.basefee`, so the wallet's gas price and priority fee don't affect it. The owner can change it with `setGasFee(uint256)`.
 
 Deployed address:
 
@@ -86,10 +81,13 @@ To unwrap some WREACT and send it back to the Reactive Network, first authorize 
 cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $WREACT_ADDR "approve(address,uint256)" $BRIDGE_ADDR 0.75ether
 ```
 
-Then initiate the bridging sequence, sending `max_fee()` as the value:
+Then initiate the bridging sequence. The bridge charges `block.basefee * gas_fee()` and refunds the excess, so send a value with a margin for base fee growth. The recommended value is `gas_fee * max(3 * basefee, basefee + 2 gwei)`, where `basefee` comes from the latest block:
 
 ```bash
-cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $BRIDGE_ADDR "bridge(uint256,address,uint256)" 0x987643 $RECIPIENT_ADDR 0.75ether --value $(cast call --rpc-url $SEPOLIA_RPC $BRIDGE_ADDR "max_fee()(uint256)" | cut -d" " -f1)
+export GAS_FEE=$(cast call --rpc-url $SEPOLIA_RPC $BRIDGE_ADDR "gas_fee()(uint256)" | cut -d" " -f1)
+export BASE_FEE=$(cast base-fee --rpc-url $SEPOLIA_RPC)
+export BRIDGE_VALUE=$(python3 -c "print($GAS_FEE * max(3 * $BASE_FEE, $BASE_FEE + 2 * 10**9))")
+cast send --rpc-url $SEPOLIA_RPC --private-key $SEPOLIA_PRIVATE_KEY $BRIDGE_ADDR "bridge(uint256,address,uint256)" 0x987643 $RECIPIENT_ADDR 0.75ether --value $BRIDGE_VALUE
 ```
 
 This triggers four additional reactive transactions with similar semantics:
